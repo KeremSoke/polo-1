@@ -51,4 +51,5 @@ diff_files =
   weston/0044-desktop-constrain-popups-in-parent-geometry.patch,
   weston/0045-buffer-keep-shm-readable-after-client-destroy.patch,
   weston/0046-desktop-keep-pointer-focus-while-button-held-in-popup-grab.patch,
-  weston/0047-desktop-link-popup-parent-before-constraining.patch
+  weston/0047-desktop-link-popup-parent-before-constraining.patch,
+  weston/0048-drm-clean-up-after-failed-backend.patch

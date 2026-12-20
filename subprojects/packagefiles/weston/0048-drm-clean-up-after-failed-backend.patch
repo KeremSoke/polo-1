@@ -1,0 +1,43 @@
+--- a/libweston/backend-drm/drm.c
++++ b/libweston/backend-drm/drm.c
+@@ -4656,13 +4656,13 @@
+ 
+ 	if (init_kms_caps(device) < 0) {
+ 		weston_log("failed to initialize kms\n");
+-		goto err;
++		goto err_device;
+ 	}
+ 
+ 	res = drmModeGetResources(device->kms_device->fd);
+ 	if (!res) {
+ 		weston_log("Failed to get drmModeRes\n");
+-		goto err;
++		goto err_device;
+ 	}
+ 
+ 	loop = wl_display_get_event_loop(compositor->wl_display);
+@@ -4700,7 +4700,11 @@
+ 
+ err_res:
+ 	drmModeFreeResources(res);
+-err:
++	return NULL;
++
++err_device:
++	hash_table_destroy(device->gem_handle_refcnt);
++	free(device);
+ 	return NULL;
+ }
+ 
+@@ -4991,9 +4995,11 @@
+ 	}
+ 	drm_backend_destroy_all_drm_devices(b);
+ err_udev:
++	wl_list_remove(&b->session_listener.link);
+ 	udev_unref(b->udev);
+ err_launcher:
+ 	weston_launcher_destroy(compositor->launcher);
++	compositor->launcher = NULL;
+ err_compositor:
+ 	weston_log_scope_destroy(b->debug);
+ 	wl_list_remove(&b->base.link);
