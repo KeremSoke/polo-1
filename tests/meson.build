@@ -2,6 +2,7 @@ python = find_program('python3')
 
 subdir('schemas')
 subdir('c')
+subdir('backend')
 subdir('vala')
 subdir('policy')
 if get_option('fuzz')
