@@ -446,6 +446,7 @@ test('squeezimize-below', executable('test-squeezimize-below', 'test-squeezimize
 )
 test('acked-activation', executable('test-acked-activation', 'test-acked-activation.c', dependencies: harness_dep),
   args: [polo_exe],
+  env: protocol_test_env,
   suite: 'protocol',
   timeout: 60,
 )
