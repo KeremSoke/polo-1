@@ -1890,7 +1890,14 @@ namespace Polo.Shell {
             if (effect is Effects.MinimizeEffect) {
                 lamp_held.remove (window);
                 restack ();
+                minimize_animation_ended (window);
             }
+        }
+
+        internal signal void minimize_animation_ended (Window window);
+
+        internal bool minimize_animating (Window window) {
+            return window.has_state (WindowState.MINIMIZED) && lamp_held.contains (window);
         }
 
         public bool inspect (Backend.Toplevel toplevel, ref Backend.TestWindowInfo info) {

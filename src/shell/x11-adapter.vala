@@ -546,7 +546,8 @@ namespace Polo.Shell {
             if (!mapped) {
                 return;
             }
-            bool iconic = !desktop.model.is_showing (window) || window.has_state (WindowState.SHADED);
+            bool iconic = (!desktop.model.is_showing (window) && !desktop.minimize_animating (window)) ||
+                          window.has_state (WindowState.SHADED);
             if (iconic != sent_iconic) {
                 sent_iconic = iconic;
                 xwindow.set_wm_state (iconic ? ICCCM_ICONIC_STATE : ICCCM_NORMAL_STATE);
@@ -556,6 +557,7 @@ namespace Polo.Shell {
         private void stop_following_model () {
             desktop.model.stack_changed.disconnect (sync_from_model);
             desktop.model.focus_changed.disconnect (sync_from_model);
+            desktop.minimize_animation_ended.disconnect (on_minimize_animation_ended);
             toplevel.destroyed.disconnect (stop_following_model);
         }
 
@@ -593,6 +595,13 @@ namespace Polo.Shell {
             update_frame_extents ();
             desktop.model.stack_changed.connect (sync_from_model);
             desktop.model.focus_changed.connect (sync_from_model);
+            desktop.minimize_animation_ended.connect (on_minimize_animation_ended);
+        }
+
+        private void on_minimize_animation_ended (Window ended) {
+            if (ended == window) {
+                sync_from_model ();
+            }
         }
 
         protected override void update_hints () {
@@ -683,7 +692,8 @@ namespace Polo.Shell {
             if (window.has_state (WindowState.FULLSCREEN)) {
                 atoms += "_NET_WM_STATE_FULLSCREEN";
             }
-            if (!desktop.model.showing_on_its_workspace (window) || window.has_state (WindowState.SHADED)) {
+            if ((!desktop.model.showing_on_its_workspace (window) && !desktop.minimize_animating (window)) ||
+                window.has_state (WindowState.SHADED)) {
                 atoms += "_NET_WM_STATE_HIDDEN";
             }
             if (window.has_state (WindowState.ABOVE)) {

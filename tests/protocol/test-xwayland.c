@@ -2911,6 +2911,76 @@ grab(struct harness *h)
 	return pixels;
 }
 
+static int
+hidden_states(void)
+{
+	char line[4096];
+	int n = 0;
+	FILE *file = fopen(log_path, "r");
+
+	if (!file)
+		return 0;
+	while (fgets(line, sizeof line, file))
+		if (strncmp(line, "prop _NET_WM_STATE ", 19) == 0 &&
+		    strstr(line, "_NET_WM_STATE_HIDDEN"))
+			n++;
+	fclose(file);
+	return n;
+}
+
+/* An X window stays Normal and not HIDDEN until its minimise animation ends,
+ * as under Marco, so clients that stop drawing when iconic (Steam) don't
+ * animate a blank window (issue #69). */
+static void
+test_minimize_animation(int argc, char **argv)
+{
+	char xauth[512];
+
+	setenv("POLO_XWAYLAND", "lazy", 1);
+	setenv("POLO_TEST_RENDERER", "--renderer=gl", 1);
+	struct harness *h = harness_start(argc, argv);
+
+	harness_set_setting(h, "org.mate.polo.effects", "open-animation",
+			    "'none'");
+	harness_set_setting(h, "org.mate.polo.effects", "minimize-animation",
+			    "'magic-lamp'");
+	harness_set_setting(h, "org.mate.polo.effects",
+			    "magic-lamp-duration-ms", "uint32 1500");
+	harness_move_pointer(h, 2, 2);
+	pause_ms(h, 100);
+
+	int display = x_display(h);
+
+	CHECK(display >= 0, "Polo did not take an X display");
+	find_xauth(h, xauth, sizeof xauth);
+	setenv("X_TEST_ICONIFY", "1", 1);
+	start_log();
+	pid_t client = start_x_client(display, argv[2], true, xauth);
+
+	wait_for_line(h, "focus");
+	pause_ms(h, 200);
+	CHECK(count_lines_with("prop WM_STATE 3 0") == 0 &&
+		      hidden_states() == 0,
+	      "the X window started iconic");
+	harness_key(h, KEY_A, true);
+	harness_key(h, KEY_A, false);
+	pause_ms(h, 400);
+	CHECK(count_lines_with("prop WM_STATE 3 0") == 0,
+	      "the X window was made iconic while its minimise animation ran");
+	CHECK(hidden_states() == 0,
+	      "the X window got _NET_WM_STATE_HIDDEN while its minimise "
+	      "animation ran");
+	wait_for_line(h, "prop WM_STATE 3 0");
+	CHECK(hidden_states() > 0,
+	      "the X window is iconic but not _NET_WM_STATE_HIDDEN");
+
+	stop_client(client);
+	unsetenv("X_TEST_ICONIFY");
+	pause_ms(h, 300);
+	CHECK(harness_stop(h) == 0, "polo did not stop cleanly");
+	unsetenv("POLO_TEST_RENDERER");
+}
+
 static void
 test_close_animation(int argc, char **argv)
 {
@@ -3002,6 +3072,7 @@ main(int argc, char **argv)
 	test_keyboard_grab(argc, argv);
 	test_left_edge_resize(argc, argv);
 	test_close_animation(argc, argv);
+	test_minimize_animation(argc, argv);
 
 	setenv("POLO_XWAYLAND", "lazy", 1);
 	struct harness *h = harness_start(argc, argv);
