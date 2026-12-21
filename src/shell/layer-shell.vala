@@ -325,7 +325,7 @@ namespace Polo.Shell {
                 x = bounds.x + bounds.width - surface_width - handle.margin_right;
             } else if (left && right) {
                 x = bounds.x + handle.margin_left +
-                    (bounds.width - handle.margin_left - handle.margin_right - surface_width) / 2;
+                    (bounds.width - handle.margin_left - handle.margin_right - (int) width) / 2;
             } else {
                 x = bounds.x + (bounds.width - surface_width) / 2;
             }
@@ -336,7 +336,7 @@ namespace Polo.Shell {
                 y = bounds.y + bounds.height - surface_height - handle.margin_bottom;
             } else if (top && bottom) {
                 y = bounds.y + handle.margin_top +
-                    (bounds.height - handle.margin_top - handle.margin_bottom - surface_height) / 2;
+                    (bounds.height - handle.margin_top - handle.margin_bottom - (int) height) / 2;
             } else {
                 y = bounds.y + (bounds.height - surface_height) / 2;
             }

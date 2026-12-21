@@ -46,6 +46,9 @@ struct layer_surface {
 	struct wl_buffer *buffer;
 	int width, height; /* current buffer size */
 	int desired_width, desired_height;
+	/* A buffer of this size whatever the configure says, as mate-panel
+	 * commits on Wayland; 0 follows the configure. */
+	int forced_width, forced_height;
 	bool mapped; /* the client's view: a buffer is committed */
 	bool closed;
 };
@@ -63,6 +66,10 @@ layer_configure(void *data, struct zwlr_layer_surface_v1 *layer_surface,
 	 * requested size. */
 	buffer_width = width ? (int)width : s->desired_width;
 	buffer_height = height ? (int)height : s->desired_height;
+	if (s->forced_width)
+		buffer_width = s->forced_width;
+	if (s->forced_height)
+		buffer_height = s->forced_height;
 	if (!s->buffer || !s->mapped || buffer_width != s->width ||
 	    buffer_height != s->height) {
 		if (s->buffer)
@@ -96,6 +103,8 @@ static const struct zwlr_layer_surface_v1_listener layer_listener = {
  * Create, configure and map a layer surface. Each parameter that is
  * negative is left at its default; the surface is returned mapped.
  */
+static int next_forced_width, next_forced_height;
+
 static struct layer_surface *
 layer_surface_create(struct harness *h, const char *namespace_, uint32_t layer,
 		     struct wl_output *output, uint32_t anchor, int zone,
@@ -107,6 +116,9 @@ layer_surface_create(struct harness *h, const char *namespace_, uint32_t layer,
 	int i;
 
 	s->h = h;
+	s->forced_width = next_forced_width;
+	s->forced_height = next_forced_height;
+	next_forced_width = next_forced_height = 0;
 	s->surface = wl_compositor_create_surface(h->compositor);
 	s->layer_surface = zwlr_layer_shell_v1_get_layer_surface(
 		h->layer_shell, s->surface, output, layer, namespace_);
@@ -408,6 +420,48 @@ test_exclusive_zones(struct harness *h)
 	      info->x, info->y, info->width, info->height);
 	harness_window_destroy(win);
 	layer_surface_destroy(s);
+}
+
+/* mate-panel on Wayland commits a panel as long as the whole monitor edge,
+ * whatever the configure says. Next to another panel it still starts where
+ * that panel's zone ends, as on wlroots, instead of half over it. */
+static void
+test_oversized_panels(struct harness *h)
+{
+	int w = HARNESS_OUTPUT_WIDTH, hgt = HARNESS_OUTPUT_HEIGHT;
+	const struct harness_layer_info *info;
+	struct layer_surface *top, *left;
+
+	top = layer_surface_create(h, "top-panel", LAYER_TOP, NULL,
+				   ANCHOR_TOP | ANCHOR_LEFT | ANCHOR_RIGHT, 24,
+				   -1, 0, 0, 0, 0, KBD_NONE, 0, 24);
+	next_forced_height = hgt;
+	left = layer_surface_create(h, "left-panel", LAYER_TOP, NULL,
+				    ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_BOTTOM,
+				    24, -1, 0, 0, 0, 0, KBD_NONE, 24, 0);
+	harness_wait_repaint(h);
+	info = harness_layer_info(h, left->surface);
+	CHECK(info->x == 0 && info->y == 24,
+	      "a full-height left panel under a top one is at %d,%d, not 0,24",
+	      info->x, info->y);
+	layer_surface_destroy(left);
+	layer_surface_destroy(top);
+
+	next_forced_height = hgt;
+	left = layer_surface_create(h, "left-panel", LAYER_TOP, NULL,
+				    ANCHOR_LEFT | ANCHOR_TOP | ANCHOR_BOTTOM,
+				    24, -1, 0, 0, 0, 0, KBD_NONE, 24, 0);
+	next_forced_width = w;
+	top = layer_surface_create(h, "top-panel", LAYER_TOP, NULL,
+				   ANCHOR_TOP | ANCHOR_LEFT | ANCHOR_RIGHT, 24,
+				   -1, 0, 0, 0, 0, KBD_NONE, 0, 24);
+	harness_wait_repaint(h);
+	info = harness_layer_info(h, top->surface);
+	CHECK(info->x == 24 && info->y == 0,
+	      "a full-width top panel beside a left one is at %d,%d, not 24,0",
+	      info->x, info->y);
+	layer_surface_destroy(top);
+	layer_surface_destroy(left);
 }
 
 /* ---- Ctrl+Alt+Tab to the panels ------------------------------------------ */
@@ -917,7 +971,8 @@ popup_role_destroyed_first(struct harness *h, bool xdg_surface_first)
 	if (xdg_surface_first) {
 		xdg_surface_destroy(p->xdg_surface);
 		harness_roundtrip(h);
-		zwlr_layer_surface_v1_set_margin(s->layer_surface, 10, 0, 0, 10);
+		zwlr_layer_surface_v1_set_margin(s->layer_surface, 10, 0, 0,
+						 10);
 		wl_surface_commit(s->surface);
 		harness_roundtrip(h);
 		xdg_popup_destroy(p->xdg_popup);
@@ -925,7 +980,8 @@ popup_role_destroyed_first(struct harness *h, bool xdg_surface_first)
 		xdg_popup_destroy(p->xdg_popup);
 		xdg_surface_destroy(p->xdg_surface);
 		harness_roundtrip(h);
-		zwlr_layer_surface_v1_set_margin(s->layer_surface, 10, 0, 0, 10);
+		zwlr_layer_surface_v1_set_margin(s->layer_surface, 10, 0, 0,
+						 10);
 		wl_surface_commit(s->surface);
 	}
 	harness_roundtrip(h);
@@ -1237,6 +1293,7 @@ main(int argc, char **argv)
 	test_zero_size(h);
 	test_margins(h);
 	test_exclusive_zones(h);
+	test_oversized_panels(h);
 	test_keyboard_modes(h);
 	test_on_demand_returns_to_previous_surface(h);
 	test_cycle_panels(h);
