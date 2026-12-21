@@ -241,19 +241,30 @@ def condition_stops():
 
 
 def x11_components():
-    s = Session("org.mate.polo.session/x11-components=['by-id','x-mark']")
+    s = Session("org.mate.polo.session/x11-components=['by-id','x-mark','bash'];"
+                "org.mate.polo.session/trusted-components=['bash','sh']")
     try:
         program = s.tmp + "/x-mark"
         shutil.copy(s.mark, program)
         s.entry("by-id")
         s.entry("by-program", exec_line=f"{program} by-program")
         s.entry("native")
+        s.entry("trusted-x", exec_line=f"bash {s.mark} trusted-x")
+        s.entry("trusted-native", exec_line=f"sh {s.mark} trusted-native")
         s.start()
-        check(wait_for(lambda: {"start by-id", "start by-program", "start native"} <= set(s.lines()), 10),
-              s.lines())
+        names = {"start " + n for n in ("by-id", "by-program", "native", "trusted-x", "trusted-native")}
+        check(wait_for(lambda: names <= set(s.lines()), 10), s.lines())
         check(s.env_of("by-id").get("GDK_BACKEND") == "x11", "x11-components by desktop id")
         check(s.env_of("by-program").get("GDK_BACKEND") == "x11", "x11-components by program")
         check("GDK_BACKEND" not in s.env_of("native"), "a native app was sent to X")
+        # An X11 client never takes the trusted socket, so WAYLAND_SOCKET
+        # would reach everything it starts (issue #73).
+        root_owned = lambda name: os.stat(shutil.which(name)).st_uid == 0
+        trusted_x = s.env_of("trusted-x")
+        check(trusted_x.get("GDK_BACKEND") == "x11", "a trusted X11 component was not sent to X")
+        check("WAYLAND_SOCKET" not in trusted_x, "a trusted X11 component got the Wayland socket")
+        if root_owned("sh"):
+            check("WAYLAND_SOCKET" in s.env_of("trusted-native"), "a trusted native component lost its socket")
     finally:
         s.close()
 

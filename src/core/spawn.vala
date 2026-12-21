@@ -95,7 +95,9 @@ namespace Polo {
             }
 
             client = null;
-            if (trusted) {
+            /* A GDK_BACKEND=x11 client never takes WAYLAND_SOCKET, so it would pass it on to everything
+             * it starts, which then fails on the stale fd or holds a trusted connection (issue #73). */
+            if (trusted && !x11) {
                 int fd = server.create_client_socket (out client);
                 client.set_trusted (true);
                 client.set_verify_code (verify_code);
