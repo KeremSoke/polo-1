@@ -73,7 +73,7 @@ set_layout(struct harness *h)
 			pause_ms(h, 20);
 	}
 	CHECK(display >= 0, "Xwayland did not claim a display");
-	snprintf(pattern, sizeof pattern, "%s/polo-xauth-*", h->runtime_dir);
+	snprintf(pattern, sizeof pattern, "%s/xauth_polo-*", h->runtime_dir);
 	CHECK(glob(pattern, 0, NULL, &paths) == 0 && paths.gl_pathc > 0,
 	      "Xwayland auth file is missing");
 	setenv("XAUTHORITY", paths.gl_pathv[0], 1);

@@ -883,8 +883,9 @@ create_xauth(PoloXwm *self, int display, GError **error)
 	guint8 cookie[16];
 	char number[16];
 	guint16 family = GUINT16_TO_BE(0xffff);
+	/* snapd's x11 interface only lets snaps read xauth_* here. */
 	g_autofree char *path =
-		g_build_filename(dir, "polo-xauth-XXXXXX", NULL);
+		g_build_filename(dir, "xauth_polo-XXXXXX", NULL);
 	g_autoptr(GString) entry = g_string_new(NULL);
 	int fd;
 	gboolean written;

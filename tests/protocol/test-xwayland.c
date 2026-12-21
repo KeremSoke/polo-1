@@ -271,11 +271,11 @@ find_xauth(struct harness *h, char *path, size_t size)
 {
 	char command[512];
 
-	snprintf(command, sizeof command, "ls %s/polo-xauth-* 2>/dev/null",
+	snprintf(command, sizeof command, "ls %s/xauth_polo-* 2>/dev/null",
 		 h->runtime_dir);
 	FILE *pipe = popen(command, "r");
 
-	CHECK(pipe && fgets(path, size, pipe), "no polo-xauth file in %s",
+	CHECK(pipe && fgets(path, size, pipe), "no xauth_polo file in %s",
 	      h->runtime_dir);
 	pclose(pipe);
 	path[strcspn(path, "\n")] = '\0';

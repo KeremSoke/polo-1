@@ -87,11 +87,11 @@ main(int argc, char **argv)
 	CHECK(display >= 0, "Xwayland did not take a display");
 	char list[320];
 
-	snprintf(list, sizeof list, "ls %s/polo-xauth-* 2>/dev/null",
+	snprintf(list, sizeof list, "ls %s/xauth_polo-* 2>/dev/null",
 		 h->runtime_dir);
 	FILE *pipe = popen(list, "r");
 
-	CHECK(pipe && fgets(xauth, sizeof xauth, pipe), "no polo-xauth file");
+	CHECK(pipe && fgets(xauth, sizeof xauth, pipe), "no xauth_polo file");
 	pclose(pipe);
 	xauth[strcspn(xauth, "\n")] = '\0';
 	fprintf(out, ":%d %s\n", display, xauth);

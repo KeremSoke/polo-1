@@ -494,6 +494,11 @@ def starts(polo):
             child = f.read()
         check("DCONF_PROFILE=polo-test-profile" in child.splitlines(),
               "the profile did not reach the child")
+        # Snap confinement only lets apps read $XDG_RUNTIME_DIR/xauth_* (issue #73).
+        xauth = next((line.split("=", 1)[1] for line in child.splitlines()
+                      if line.startswith("XAUTHORITY=")), "")
+        check(os.path.dirname(xauth) == tmp and os.path.basename(xauth).startswith("xauth_")
+              and os.path.exists(xauth), f"snaps cannot read the X authority file {xauth!r}")
         for _ in range(100):
             with open(log, errors="replace") as f:
                 text = f.read()
