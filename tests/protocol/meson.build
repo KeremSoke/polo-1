@@ -444,6 +444,11 @@ test('squeezimize-below', executable('test-squeezimize-below', 'test-squeezimize
   suite: 'protocol',
   timeout: 60,
 )
+test('acked-activation', executable('test-acked-activation', 'test-acked-activation.c', dependencies: harness_dep),
+  args: [polo_exe],
+  suite: 'protocol',
+  timeout: 60,
+)
 test('unminimize-dialog', executable('test-unminimize-dialog', 'test-unminimize-dialog.c', dependencies: harness_dep),
   args: [polo_exe],
   env: magic_lamp_env,

@@ -1,0 +1,133 @@
+--- a/libweston/desktop/xdg-shell-v6.c
++++ b/libweston/desktop/xdg-shell-v6.c
+@@ -100,6 +100,7 @@
+ 
+ 	struct wl_resource *resource;
+ 	bool added;
++	bool acked_not_committed;
+ 	struct {
+ 		struct weston_desktop_xdg_toplevel_state state;
+ 		struct weston_size size;
+@@ -449,6 +450,7 @@
+ {
+ 	toplevel->next.state = configure->state;
+ 	toplevel->next.size = configure->size;
++	toplevel->acked_not_committed = true;
+ }
+ 
+ static void
+@@ -657,9 +659,11 @@
+ 	}
+ 
+ 	if (!weston_surface_has_content(wsurface)) {
+-		if (weston_surface_is_unmapping(wsurface))
++		if (weston_surface_is_unmapping(wsurface)) {
++			toplevel->acked_not_committed = false;
+ 			weston_desktop_api_committed(toplevel->base.desktop,
+ 				toplevel->base.desktop_surface, buf_offset);
++		}
+ 		return;
+ 	}
+ 
+@@ -684,6 +688,7 @@
+ 	toplevel->current.state = toplevel->next.state;
+ 	toplevel->current.min_size = toplevel->next.min_size;
+ 	toplevel->current.max_size = toplevel->next.max_size;
++	toplevel->acked_not_committed = false;
+ 
+ 	weston_desktop_api_committed(toplevel->base.desktop,
+ 				     toplevel->base.desktop_surface,
+@@ -1010,18 +1015,23 @@
+ 	if (!toplevel->base.configured)
+ 		return false;
+ 
+-	if (wl_list_empty(&toplevel->base.configure_list)) {
+-		/* Last configure is actually the current state, just use it */
+-		configured.state = toplevel->current.state;
+-		configured.size.width = toplevel->base.surface->width;
+-		configured.size.height = toplevel->base.surface->height;
+-	} else {
++	if (!wl_list_empty(&toplevel->base.configure_list)) {
+ 		struct weston_desktop_xdg_toplevel_configure *configure =
+ 			wl_container_of(toplevel->base.configure_list.prev,
+ 					configure, base.link);
+ 
+ 		configured.state = configure->state;
+ 		configured.size = configure->size;
++	} else if (toplevel->acked_not_committed) {
++		/* ACK consumes the sent configure, but current still describes
++		 * the previous commit until the client applies that ACK. */
++		configured.state = toplevel->next.state;
++		configured.size = toplevel->next.size;
++	} else {
++		configured.state = toplevel->current.state;
++		/* Floating size hints need not be obeyed by the client. */
++		configured.size.width = toplevel->base.surface->width;
++		configured.size.height = toplevel->base.surface->height;
+ 	}
+ 
+ 	if (toplevel->pending.state.activated != configured.state.activated)
+--- a/libweston/desktop/xdg-shell.c
++++ b/libweston/desktop/xdg-shell.c
+@@ -112,6 +112,7 @@
+ 
+ 	struct wl_resource *resource;
+ 	bool added;
++	bool acked_not_committed;
+ 	struct {
+ 		struct weston_desktop_xdg_toplevel_state state;
+ 		struct weston_size size;
+@@ -955,6 +956,7 @@
+ {
+ 	toplevel->next.state = configure->state;
+ 	toplevel->next.size = configure->size;
++	toplevel->acked_not_committed = true;
+ }
+ 
+ static void
+@@ -1204,6 +1206,7 @@
+ 		if (weston_surface_is_unmapping(wsurface)) {
+ 			toplevel->base.committed = false;
+ 			toplevel->base.force_configure = true;
++			toplevel->acked_not_committed = false;
+ 			weston_desktop_api_committed(toplevel->base.desktop,
+ 				toplevel->base.desktop_surface, buf_offset);
+ 		}
+@@ -1238,6 +1241,7 @@
+ 	toplevel->current.state = toplevel->next.state;
+ 	toplevel->current.min_size = toplevel->next.min_size;
+ 	toplevel->current.max_size = toplevel->next.max_size;
++	toplevel->acked_not_committed = false;
+ 
+ 	weston_desktop_api_committed(toplevel->base.desktop,
+ 				     toplevel->base.desktop_surface,
+@@ -1677,18 +1681,23 @@
+ 	if (!toplevel->base.configured)
+ 		return false;
+ 
+-	if (wl_list_empty(&toplevel->base.configure_list)) {
+-		/* Last configure is actually the current state, just use it */
+-		configured.state = toplevel->current.state;
+-		configured.size.width = toplevel->base.surface->width;
+-		configured.size.height = toplevel->base.surface->height;
+-	} else {
++	if (!wl_list_empty(&toplevel->base.configure_list)) {
+ 		struct weston_desktop_xdg_toplevel_configure *configure =
+ 			wl_container_of(toplevel->base.configure_list.prev,
+ 					configure, base.link);
+ 
+ 		configured.state = configure->state;
+ 		configured.size = configure->size;
++	} else if (toplevel->acked_not_committed) {
++		/* ACK consumes the sent configure, but current still describes
++		 * the previous commit until the client applies that ACK. */
++		configured.state = toplevel->next.state;
++		configured.size = toplevel->next.size;
++	} else {
++		configured.state = toplevel->current.state;
++		/* Floating size hints need not be obeyed by the client. */
++		configured.size.width = toplevel->base.surface->width;
++		configured.size.height = toplevel->base.surface->height;
+ 	}
+ 
+ 	if (toplevel->pending.state.activated != configured.state.activated)

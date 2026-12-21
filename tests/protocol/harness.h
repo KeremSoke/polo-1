@@ -63,6 +63,8 @@ struct harness_window {
 	 * 1 = right, 2 = top, 3 = bottom. */
 	uint32_t tiled;
 	bool xdg_maximized;
+	bool xdg_activated;
+	int activated_configures;
 	struct harness_window_info info;
 	struct harness_lamp_target lamp;
 	struct zxdg_toplevel_decoration_v1 *decoration;

@@ -905,11 +905,16 @@ toplevel_configure(void *data, struct xdg_toplevel *toplevel, int32_t width,
 	w->pending_height = height;
 	w->tiled = 0;
 	w->xdg_maximized = false;
+	w->xdg_activated = false;
 	wl_array_for_each(state, states)
 	{
 		switch (*state) {
 		case XDG_TOPLEVEL_STATE_MAXIMIZED:
 			w->xdg_maximized = true;
+			break;
+		case XDG_TOPLEVEL_STATE_ACTIVATED:
+			w->xdg_activated = true;
+			w->activated_configures++;
 			break;
 		case XDG_TOPLEVEL_STATE_TILED_LEFT:
 			w->tiled |= 1;
