@@ -15,7 +15,8 @@ namespace Polo.Shell.SoundTheme {
     public const string SCHEMA = "org.mate.sound";
     public const string FALLBACK = "freedesktop";
 
-    public static GLib.Settings? settings (GLib.SettingsSchemaSource? source = GLib.SettingsSchemaSource.get_default ()) {
+    public static GLib.Settings? settings (
+        GLib.SettingsSchemaSource? source = GLib.SettingsSchemaSource.get_default ()) {
         var schema = source != null ? source.lookup (SCHEMA, true) : null;
         return schema != null ? new GLib.Settings.full (schema, null, null) : null;
     }
