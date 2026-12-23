@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.mate.sound" path="/org/mate/desktop/sound/">
+    <key name="theme-name" type="s">
+      <default>'freedesktop'</default>
+      <summary>Sound theme name</summary>
+      <description>The XDG sound theme to use for event sounds.</description>
+    </key>
+    <key name="event-sounds" type="b">
+      <default>true</default>
+      <summary>Sound Events</summary>
+      <description>Whether to play sounds on user events.</description>
+    </key>
+  </schema>
+</schemalist>

@@ -119,6 +119,7 @@ polo_sources = files(
   'settings/marco-prefs-reader.vala',
   'shell/desktop.vala',
   'shell/bell.vala',
+  'shell/sound-theme.vala',
   'shell/layer-shell.vala',
   'shell/media-key-actions.vala',
   'shell/not-responding.vala',

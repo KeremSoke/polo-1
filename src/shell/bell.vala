@@ -8,7 +8,9 @@
  * white for a frame, or with frame_flash the window's frame for 100 ms
  * (the focused window when the bell names none, the whole screen when that
  * has no frame). audible-bell plays libcanberra's bell-window-system with
- * the window's properties. There is no X server bell to fall back on.
+ * the window's properties through a context that follows the org.mate.sound
+ * theme and event sounds like Marco's, so with event sounds off the bell is
+ * silent. There is no X server bell to fall back on when the play fails.
  * Unlike Marco, bells closer than 100 ms are dropped, so a client cannot
  * strobe the screen, and no flash is drawn while the session is locked.
  */
@@ -24,6 +26,7 @@ namespace Polo.Shell {
         private Backend.Server server;
         private Policy.Model model;
         private Canberra.Context? sounds = null;
+        private GLib.Settings? sound_settings = null;
         private int64 last_usec = 0;
         private GLib.HashTable<Window, uint> flashing =
             new GLib.HashTable<Window, uint> (GLib.direct_hash, GLib.direct_equal);
@@ -33,6 +36,21 @@ namespace Polo.Shell {
             this.model = model;
             if (!CommandLine.test_mode && Canberra.Context.create (out sounds) != Canberra.SUCCESS) {
                 sounds = null;
+            }
+            if (sounds != null) {
+                sound_settings = SoundTheme.settings ();
+                unowned string? app = GLib.Environment.get_application_name ();
+                if (app != null) {
+                    sounds.change_props (Canberra.PROP_APPLICATION_NAME, app);
+                }
+                SoundTheme.apply (sounds, sound_settings);
+                if (sound_settings != null) {
+                    sound_settings.changed.connect ((key) => {
+                        if (SoundTheme.affects (key)) {
+                            SoundTheme.apply (sounds, sound_settings);
+                        }
+                    });
+                }
             }
         }
 

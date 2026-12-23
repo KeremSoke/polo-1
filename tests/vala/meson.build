@@ -290,3 +290,21 @@ rate_limit_test = executable('test-rate-limit', 'rate-limit.vala',
   dependencies: [polo_policy_dep],
 )
 test('rate-limit', rate_limit_test, suite: 'unit-vala', protocol: 'tap', args: ['--tap'])
+
+sound_schemas = custom_target('sound-schemas',
+  input: 'fixtures/sound/org.mate.sound.gschema.xml',
+  output: 'sound-schemas',
+  build_by_default: true,
+  command: [find_program('sh'), '-c', 'mkdir -p "$1" && glib-compile-schemas --targetdir "$1" "$2"', 'sh',
+            '@OUTPUT@', meson.current_source_dir() / 'fixtures' / 'sound'],
+)
+sound_theme_test = executable('test-sound-theme',
+  'bell-sound.vala',
+  meson.project_source_root() / 'src/shell/sound-theme.vala',
+  vala_args: vala_args + ['--pkg', 'libcanberra'],
+  c_args: vala_c_args,
+  dependencies: [glib_dep, gobject_dep, gio_dep, dependency('libcanberra')],
+)
+test('sound-theme', sound_theme_test, suite: 'unit-vala', protocol: 'tap', args: ['--tap'],
+  env: ['GSETTINGS_BACKEND=memory', 'POLO_SOUND_SCHEMAS=' + meson.current_build_dir() / 'sound-schemas'],
+  depends: sound_schemas)

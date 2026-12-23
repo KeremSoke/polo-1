@@ -73,6 +73,14 @@ namespace Polo.Shell {
             if (!CommandLine.test_mode && Canberra.Context.create (out sounds) == Canberra.SUCCESS) {
                 sounds.change_props (Canberra.PROP_APPLICATION_NAME, "Polo",
                                      Canberra.PROP_APPLICATION_ID, "org.mate.SettingsDaemon");
+                SoundTheme.apply (sounds, sound_settings);
+                if (sound_settings != null) {
+                    sound_settings.changed.connect ((key) => {
+                        if (SoundTheme.affects (key)) {
+                            SoundTheme.apply (sounds, sound_settings);
+                        }
+                    });
+                }
             } else {
                 sounds = null;
             }
@@ -409,14 +417,11 @@ namespace Polo.Shell {
         }
 
         private void volume_change_sound () {
-            if (sounds == null || (has_key (sound_settings, "event-sounds") &&
-                                   !sound_settings.get_boolean ("event-sounds"))) {
+            if (sounds == null) {
                 return;
             }
-            string theme = has_key (sound_settings, "theme-name") ? sound_settings.get_string ("theme-name") : "";
             sounds.play (0, Canberra.PROP_EVENT_ID, "audio-volume-change",
-                         Canberra.PROP_EVENT_DESCRIPTION, "Volume changed through key press",
-                         Canberra.PROP_CANBERRA_XDG_THEME_NAME, theme != "" ? theme : "freedesktop");
+                         Canberra.PROP_EVENT_DESCRIPTION, "Volume changed through key press");
         }
 
         private void eject () {
