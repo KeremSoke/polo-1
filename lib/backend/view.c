@@ -31,6 +31,8 @@ struct _PoloBackendView {
 	struct weston_surface *ghost_surface;
 	struct wl_listener ghost_commit_listener;
 	struct weston_buffer *ghost_buffer;
+	pixman_region32_t ghost_input;
+	gboolean ghost_input_saved;
 	GPtrArray *children;
 };
 
@@ -218,6 +220,22 @@ release_ghost_surface(PoloBackendView *self)
 	if (!self->ghost_surface)
 		return;
 	wl_list_remove(&self->ghost_commit_listener.link);
+	/* A client that shows the surface again without setting an input
+	 * region must not find the one the ghost cleared. */
+	if (self->ghost_input_saved) {
+		struct weston_surface *surface = self->ghost_surface;
+
+		/* Commits rebuild the input region from the pending one. */
+		if (!pixman_region32_not_empty(&surface->pending.input))
+			pixman_region32_copy(&surface->pending.input,
+					     &self->ghost_input);
+		if (!pixman_region32_not_empty(&surface->input))
+			pixman_region32_intersect_rect(
+				&surface->input, &surface->pending.input, 0, 0,
+				surface->width, surface->height);
+		pixman_region32_fini(&self->ghost_input);
+		self->ghost_input_saved = FALSE;
+	}
 	weston_surface_unref(self->ghost_surface);
 	self->ghost_surface = NULL;
 }
@@ -255,6 +273,10 @@ polo_backend_view_ghost(PoloBackendView *source)
 	weston_view_set_position(
 		view, weston_view_get_pos_offset_global(source->view));
 	weston_view_set_alpha(view, source->view->alpha);
+	ghost = polo_backend_view_new(source->server, view, NULL);
+	pixman_region32_init(&ghost->ghost_input);
+	pixman_region32_copy(&ghost->ghost_input, &surface->pending.input);
+	ghost->ghost_input_saved = TRUE;
 	pixman_region32_clear(&surface->pending.input);
 	pixman_region32_clear(&surface->input);
 	if (!weston_surface_is_mapped(surface) &&
@@ -262,7 +284,6 @@ polo_backend_view_ghost(PoloBackendView *source)
 		weston_surface_map(surface);
 	if (source->view->layer_link.layer)
 		weston_view_move_to_layer(view, &source->view->layer_link);
-	ghost = polo_backend_view_new(source->server, view, NULL);
 	ghost->owned = TRUE;
 	ghost->ghost_surface = weston_surface_ref(surface);
 	ghost->ghost_buffer = surface->buffer_ref.buffer;
