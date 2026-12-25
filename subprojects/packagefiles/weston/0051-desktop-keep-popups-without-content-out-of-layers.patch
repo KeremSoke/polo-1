@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Polo <polo@invalid>
+Date: Thu, 24 Dec 2026 12:00:00 +0000
+Subject: [PATCH] desktop: keep popups without content out of layers
+
+When a popup's client commits no buffer, the popup unmaps its surface and
+weston_view_unmap () takes its view out of the layer, but right after it
+weston_desktop_surface_surface_committed () propagates the parent's layer
+to its children and puts the view back. The paint list then finds a view
+of an unmapped surface without content and warns about it, and the view
+stays in the layer list until the popup is destroyed. Leave children whose
+surface is unmapped or has no content out of the layer; their own children
+follow, since their parent is in no layer then.
+
+---
+--- a/libweston/desktop/surface.c
++++ b/libweston/desktop/surface.c
+@@ -459,8 +459,13 @@
+ 	 * parent. */
+ 	wl_list_for_each_reverse(child, &view->children_list, children_link) {
+ 		struct weston_layer_entry *child_pos;
++		struct weston_surface *surface = child->view->surface;
+ 
+-		if (view->view->layer_link.layer)
++		/* A popup without content stays out of the layer, or the
++		 * paint list finds a view it has to skip. */
++		if (view->view->layer_link.layer &&
++		    weston_surface_is_mapped(surface) &&
++		    weston_surface_has_content(surface))
+ 			child_pos = wl_container_of(parent_pos->prev, child_pos, link);
+ 		else
+ 			child_pos = NULL;

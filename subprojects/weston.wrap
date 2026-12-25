@@ -53,4 +53,5 @@ diff_files =
   weston/0046-desktop-keep-pointer-focus-while-button-held-in-popup-grab.patch,
   weston/0047-desktop-link-popup-parent-before-constraining.patch,
   weston/0048-drm-clean-up-after-failed-backend.patch,
-  weston/0049-desktop-compare-configures-against-acked-state.patch
+  weston/0049-desktop-compare-configures-against-acked-state.patch,
+  weston/0051-desktop-keep-popups-without-content-out-of-layers.patch
