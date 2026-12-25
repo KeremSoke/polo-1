@@ -73,12 +73,9 @@ polo_backend_view_get_weston_view(PoloBackendView *view)
 	return view->view;
 }
 
-void
-polo_backend_view_destroy(PoloBackendView *self)
+static void
+detach(PoloBackendView *self)
 {
-	if (!self->view)
-		return;
-
 	wl_list_remove(&self->destroy_listener.link);
 	g_hash_table_remove(self->server->views, self->view);
 	self->view = NULL;
@@ -86,6 +83,15 @@ polo_backend_view_destroy(PoloBackendView *self)
 	self->deformed = FALSE;
 	self->effect_transformed = FALSE;
 	self->toplevel = NULL;
+}
+
+void
+polo_backend_view_destroy(PoloBackendView *self)
+{
+	if (!self->view)
+		return;
+
+	detach(self);
 	g_signal_emit(self, signals[SIGNAL_DESTROYED], 0);
 }
 
@@ -459,9 +465,15 @@ polo_backend_view_dispose(GObject *object)
 
 	if (self->owned) {
 		drop_owned_view(self);
-	} else if (view && self->effect_transformed) {
-		drop_effect_transform(self);
-		weston_view_update_transform(view);
+	} else if (view) {
+		if (self->effect_transformed) {
+			drop_effect_transform(self);
+			weston_view_update_transform(view);
+			weston_view_schedule_repaint(view);
+		}
+		/* The weston_view outlives this handle: it must not call back
+		 * into it or stay in the server's lookup table. */
+		detach(self);
 	}
 	release_ghost_surface(self);
 	g_clear_pointer(&self->children, g_ptr_array_unref);
