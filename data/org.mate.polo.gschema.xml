@@ -198,6 +198,22 @@
       <summary>Window minimise animation</summary>
       <description>How a window goes into its task bar button when minimised, and comes back out when restored: at once ("none"), fading ("fade"), shrinking into the button ("zoom"), squeezing into it ("squeezimize") or funnelling into it ("magic-lamp"). Squeezimize and Magic Lamp need the GL renderer and fade instead without it.</description>
     </key>
+    <key name="popup-animation" type="s">
+      <choices>
+        <choice value="none"/>
+        <choice value="fade"/>
+        <choice value="slide"/>
+      </choices>
+      <default>'none'</default>
+      <summary>Popup animation</summary>
+      <description>How menus, tooltips and other popups appear and disappear: at once ("none"), fading ("fade"), or fading while they slide a little out of the side they open on ("slide"). Disappearing needs the GL renderer and happens at once without it.</description>
+    </key>
+    <key name="popup-animation-duration-ms" type="u">
+      <range min="50" max="5000"/>
+      <default>150</default>
+      <summary>Popup animation duration</summary>
+      <description>Duration in milliseconds of the popup animations.</description>
+    </key>
     <key name="animation-duration-ms" type="u">
       <range min="50" max="5000"/>
       <default>400</default>

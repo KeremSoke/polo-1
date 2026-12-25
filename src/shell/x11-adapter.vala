@@ -745,6 +745,8 @@ namespace Polo.Shell {
 
     /* No Polo.Window: Marco does not manage these. They sit at the X position. */
     public class OverrideRedirectWindow : GLib.Object {
+        private const int POINTER_SLACK = 8;
+
         private unowned Desktop desktop;
         private Backend.Toplevel toplevel;
         private Xwm.XWindow xwindow;
@@ -756,6 +758,7 @@ namespace Polo.Shell {
             this.toplevel = toplevel;
             this.xwindow = xwindow;
             toplevel.committed.connect (on_committed);
+            toplevel.closing.connect (on_closing);
             toplevel.destroyed.connect (on_destroyed);
             xwindow.geometry_changed.connect (place);
             xwindow.unmapped.connect (hide);
@@ -768,11 +771,34 @@ namespace Polo.Shell {
             gone = true;
             xwindow.unmapped.disconnect (hide);
             xwindow.destroyed.disconnect (hide);
-            toplevel.get_view ().move_to_layer (null);
+            withdraw ();
+        }
+
+        private void withdraw () {
+            unowned Backend.View view = toplevel.get_view ();
+            if (mapped) {
+                mapped = false;
+                desktop.popups.hiding (view);
+            }
+            view.move_to_layer (null);
+        }
+
+        /* Xwayland may also destroy the wl_surface before the X unmap arrives. */
+        private void on_closing () {
+            if (!gone) {
+                withdraw ();
+            }
         }
 
         private void on_committed () {
-            if (gone || !toplevel.has_content ()) {
+            if (gone) {
+                return;
+            }
+            /* A layer must not keep a view whose surface has no content. */
+            if (!toplevel.has_content ()) {
+                if (mapped) {
+                    withdraw ();
+                }
                 return;
             }
             if (!mapped) {
@@ -781,7 +807,29 @@ namespace Polo.Shell {
                 toplevel.get_view ().move_to_layer (
                     desktop.server.get_layer (Backend.LayerKind.OVERRIDE_REDIRECT));
                 toplevel.map ();
+                desktop.popups.shown (toplevel.get_view (), side ());
             }
+        }
+
+        /* X has no anchor: the side of the pointer, which opened the menu or the tooltip. */
+        private Backend.PopupSide side () {
+            int x, y, width, height;
+            double px, py;
+            xwindow.get_geometry (out x, out y, out width, out height);
+            desktop.pointer_position (out px, out py);
+            if (py <= y + POINTER_SLACK) {
+                return Backend.PopupSide.BELOW;
+            }
+            if (py >= y + height - POINTER_SLACK) {
+                return Backend.PopupSide.ABOVE;
+            }
+            if (px <= x + POINTER_SLACK) {
+                return Backend.PopupSide.RIGHT;
+            }
+            if (px >= x + width - POINTER_SLACK) {
+                return Backend.PopupSide.LEFT;
+            }
+            return Backend.PopupSide.NONE;
         }
 
         private void place () {
@@ -792,7 +840,10 @@ namespace Polo.Shell {
 
         private void on_destroyed () {
             xwindow.geometry_changed.disconnect (place);
+            xwindow.unmapped.disconnect (hide);
+            xwindow.destroyed.disconnect (hide);
             toplevel.committed.disconnect (on_committed);
+            toplevel.closing.disconnect (on_closing);
             toplevel.destroyed.disconnect (on_destroyed);
             desktop.override_redirect_gone (toplevel);
         }

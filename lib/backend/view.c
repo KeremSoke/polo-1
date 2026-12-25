@@ -69,6 +69,12 @@ polo_backend_view_new(PoloBackendServer *server, struct weston_view *view,
 	return self;
 }
 
+gboolean
+polo_backend_view_is_owned(PoloBackendView *view)
+{
+	return view->owned;
+}
+
 struct weston_view *
 polo_backend_view_get_weston_view(PoloBackendView *view)
 {
@@ -262,16 +268,40 @@ polo_backend_view_ghost(PoloBackendView *source)
 	PoloBackendView *ghost;
 
 	g_return_val_if_fail(POLO_BACKEND_IS_VIEW(source), NULL);
-	if (!source->view || source->view->geometry.parent)
+	if (!source->view)
 		return NULL;
 	surface = source->view->surface;
-	if (surface->ref_count <= 0)
+	/* A view without content in a layer is a view libweston must skip. */
+	if (surface->ref_count <= 0 || !weston_surface_has_content(surface))
+		return NULL;
+	if (source->view->geometry.parent &&
+	    weston_surface_get_main_surface(surface) != surface)
 		return NULL;
 	view = weston_view_create(surface);
 	if (!view)
 		return NULL;
-	weston_view_set_position(
-		view, weston_view_get_pos_offset_global(source->view));
+	if (source->view->geometry.parent) {
+		struct weston_coord_global origin;
+		gboolean offset = source->effect_transformed;
+
+		if (offset)
+			weston_view_remove_transform(source->view,
+						     &source->effect);
+		weston_view_update_transform(source->view);
+		origin = weston_coord_surface_to_global(
+			source->view, weston_coord_surface(0, 0, surface));
+		if (offset) {
+			weston_view_add_transform(
+				source->view,
+				&source->view->geometry.transformation_list,
+				&source->effect);
+			weston_view_update_transform(source->view);
+		}
+		weston_view_set_position(view, origin);
+	} else {
+		weston_view_set_position(
+			view, weston_view_get_pos_offset_global(source->view));
+	}
 	weston_view_set_alpha(view, source->view->alpha);
 	ghost = polo_backend_view_new(source->server, view, NULL);
 	pixman_region32_init(&ghost->ghost_input);
@@ -329,6 +359,25 @@ polo_backend_view_set_effect_transform(PoloBackendView *view, double cx,
 	weston_matrix_translate(&view->effect.matrix,
 				cx + dx + a11 * px + a12 * py - pos.c.x,
 				cy + dy + a21 * px + a22 * py - pos.c.y, 0);
+	weston_view_add_transform(v, &v->geometry.transformation_list,
+				  &view->effect);
+	view->effect_transformed = TRUE;
+	weston_view_update_transform(v);
+	weston_view_schedule_repaint(v);
+}
+
+void
+polo_backend_view_set_offset(PoloBackendView *view, double dx, double dy)
+{
+	struct weston_view *v;
+
+	g_return_if_fail(POLO_BACKEND_IS_VIEW(view));
+	v = view->view;
+	if (!v)
+		return;
+	drop_effect_transform(view);
+	weston_matrix_init(&view->effect.matrix);
+	weston_matrix_translate(&view->effect.matrix, dx, dy, 0);
 	weston_view_add_transform(v, &v->geometry.transformation_list,
 				  &view->effect);
 	view->effect_transformed = TRUE;

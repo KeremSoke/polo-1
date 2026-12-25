@@ -155,6 +155,8 @@ void check_pixel_buffer (Polo.Backend.Server server, GLib.MainContext context) {
     mirror.place (0, 0, 1);
     mirror.set_effect_transform (2, 1, 0.5, 0.5, 0.3, 4, -4);
     mirror.clear_effect_transform ();
+    mirror.set_offset (3, -5);
+    mirror.clear_effect_transform ();
     mirror = null;
     var ghost = buffer.get_view ().ghost ();
     assert (ghost != null && ghost.mirror_views ().length == 1);
@@ -346,6 +348,16 @@ int main () {
         });
     });
     server.system_bell.connect ((toplevel) => print ("%s\n", toplevel != null ? toplevel.title : ""));
+    server.popup_shown.connect ((view, side) => {
+        foreach (var s in new Polo.Backend.PopupSide[] {
+            Polo.Backend.PopupSide.NONE, Polo.Backend.PopupSide.BELOW, Polo.Backend.PopupSide.ABOVE,
+            Polo.Backend.PopupSide.RIGHT, Polo.Backend.PopupSide.LEFT }) {
+            if (side == (int) s) {
+                view.set_alpha (1.0f);
+            }
+        }
+    });
+    server.popup_hiding.connect ((view) => view.set_alpha (1.0f));
     server.new_toplevel.connect ((toplevel) => cover_thumbnail (server.get_shell_ui (), toplevel.get_view ()));
     server.new_layer_surface.connect ((surface) => {});
     server.shutdown.connect (() => {});

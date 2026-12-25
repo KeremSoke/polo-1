@@ -229,6 +229,16 @@ void
 polo_backend_server_emit_new_toplevel(PoloBackendServer *server,
 				      PoloBackendToplevel *toplevel);
 
+/* Called by toplevel.c when libweston-desktop shows or hides a popup;
+ * side is a PoloBackendPopupSide. */
+void
+polo_backend_server_emit_popup_shown(PoloBackendServer *server,
+				     PoloBackendView *view, int side);
+
+void
+polo_backend_server_emit_popup_hiding(PoloBackendServer *server,
+				      PoloBackendView *view);
+
 void
 polo_backend_server_remove_output(PoloBackendServer *server,
 				  PoloBackendOutput *handle);
@@ -284,6 +294,10 @@ polo_backend_view_get_weston_view(PoloBackendView *view);
 
 void
 polo_backend_view_destroy(PoloBackendView *view);
+
+/* A ghost or mirror this handle made and destroys with itself. */
+gboolean
+polo_backend_view_is_owned(PoloBackendView *view);
 
 /* toplevel.c */
 gboolean

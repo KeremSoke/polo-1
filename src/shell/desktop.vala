@@ -54,6 +54,7 @@ namespace Polo.Shell {
         public Scale scale { get; private set; }
         public Magnifier magnifier { get; private set; }
         public Cube cube { get; private set; }
+        public Effects.PopupAnimations popups { get; private set; }
         public DisplaySwitcher display_switcher { get; private set; }
         public WindowMenu window_menu { get; private set; }
         private FrameInput frame_input;
@@ -77,6 +78,9 @@ namespace Polo.Shell {
             interface_mirror =
                 new Settings.InterfaceMirror (settings_or_null (Settings.InterfaceMirror.GENERAL_SCHEMA));
             bell = new Bell (server, model);
+            popups = new Effects.PopupAnimations (effects);
+            server.popup_shown.connect (on_popup_shown);
+            server.popup_hiding.connect (popups.hiding);
             locate_pointer = new Effects.LocatePointer (server, model,
                                                         settings_or_null (Effects.LocatePointer.SCHEMA),
                                                         () => decorations.get_colors ());
@@ -252,7 +256,14 @@ namespace Polo.Shell {
         }
 
         /* Drop every callback the backend holds into this object. */
+        private void on_popup_shown (Backend.View view, int side) {
+            popups.shown (view, (Backend.PopupSide) side);
+        }
+
         public void shutdown () {
+            server.popup_shown.disconnect (on_popup_shown);
+            server.popup_hiding.disconnect (popups.hiding);
+            popups.shutdown ();
             server.output_added.disconnect (on_output_added);
             server.output_removed.disconnect (on_output_removed);
             server.outputs_changed.disconnect (apply_layout);

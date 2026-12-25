@@ -597,6 +597,29 @@ test('window-animations-squeezimize', window_animations_test,
   suite: 'protocol',
   timeout: 60,
 )
+popup_animations_test = executable('test-popup-animations', 'test-popup-animations.c',
+  dependencies: harness_dep)
+test('popup-animations', popup_animations_test,
+  args: [polo_exe],
+  env: magic_lamp_env,
+  suite: 'protocol',
+  timeout: 180,
+)
+test('popup-animations-pixman', popup_animations_test,
+  args: [polo_exe, 'pixman'],
+  env: magic_lamp_env,
+  suite: 'protocol',
+  timeout: 60,
+)
+if get_option('xwayland')
+  test('popup-animations-x11', popup_animations_test,
+    args: [polo_exe, 'x11', x_menu.full_path()],
+    depends: [x_menu],
+    env: magic_lamp_env,
+    suite: 'protocol',
+    timeout: 120,
+  )
+endif
 scale_exe = executable('test-scale', 'test-scale.c', dependencies: harness_dep)
 foreach mode : ['single', 'screens']
   test('scale-' + mode, scale_exe,

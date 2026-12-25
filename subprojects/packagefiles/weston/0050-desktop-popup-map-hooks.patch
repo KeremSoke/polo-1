@@ -1,0 +1,133 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Polo <polo@invalid>
+Date: Thu, 24 Dec 2026 12:00:00 +0000
+Subject: [PATCH] desktop: tell the shell when a popup is shown and goes
+
+libweston-desktop shows popups on its own, so a shell never learns when one
+appears or goes and cannot animate it. Add two optional weston_desktop_api
+callbacks: popup_mapped, with the positioner's anchor rectangle and the
+popup's final geometry so the shell can tell which side the popup opens
+from, and popup_unmapping, called while the popup's views and last content
+still exist, both when its client commits no buffer and when the popup is
+destroyed. A popup tracks this itself rather than through
+weston_surface_is_mapped (), since a wl_surface reused for a new popup is
+still mapped from the previous one.
+
+---
+--- a/include/libweston/desktop.h
++++ b/include/libweston/desktop.h
+@@ -129,6 +129,23 @@
+ 					  struct weston_output *output,
+ 					  struct weston_geometry *area,
+ 					  void *user_data);
++	/** A popup got its first content and is shown. anchor and geometry
++	 * are its positioner's anchor rectangle and its final position and
++	 * size, both relative to the parent's window geometry.
++	 *
++	 * This callback can be NULL.
++	 */
++	void (*popup_mapped)(struct weston_desktop_surface *popup,
++			     const struct weston_geometry *anchor,
++			     const struct weston_geometry *geometry,
++			     void *user_data);
++	/** A shown popup is about to go: its client committed no buffer or
++	 * destroyed it. Its views and its last content still exist.
++	 *
++	 * This callback can be NULL.
++	 */
++	void (*popup_unmapping)(struct weston_desktop_surface *popup,
++				void *user_data);
+ };
+ 
+ void
+--- a/libweston/desktop/internal.h
++++ b/libweston/desktop/internal.h
+@@ -97,6 +97,16 @@
+ 					     struct weston_output *output,
+ 					     struct weston_geometry *area);
+ 
++void
++weston_desktop_api_popup_mapped(struct weston_desktop *desktop,
++				struct weston_desktop_surface *popup,
++				const struct weston_geometry *anchor,
++				const struct weston_geometry *geometry);
++
++void
++weston_desktop_api_popup_unmapping(struct weston_desktop *desktop,
++				   struct weston_desktop_surface *popup);
++
+ struct weston_desktop_seat *
+ weston_desktop_seat_from_seat(struct weston_seat *wseat);
+ 
+--- a/libweston/desktop/libweston-desktop.c
++++ b/libweston/desktop/libweston-desktop.c
+@@ -301,3 +301,22 @@
+ 		desktop->api.get_popup_constraint_area(popup, output, area,
+ 						       desktop->user_data);
+ }
++
++void
++weston_desktop_api_popup_mapped(struct weston_desktop *desktop,
++				struct weston_desktop_surface *popup,
++				const struct weston_geometry *anchor,
++				const struct weston_geometry *geometry)
++{
++	if (desktop->api.popup_mapped)
++		desktop->api.popup_mapped(popup, anchor, geometry,
++					  desktop->user_data);
++}
++
++void
++weston_desktop_api_popup_unmapping(struct weston_desktop *desktop,
++				   struct weston_desktop_surface *popup)
++{
++	if (desktop->api.popup_unmapping)
++		desktop->api.popup_unmapping(popup, desktop->user_data);
++}
+--- a/libweston/desktop/xdg-shell.c
++++ b/libweston/desktop/xdg-shell.c
+@@ -145,6 +145,7 @@
+ 	uint32_t pending_reposition_token;
+ 	bool dismiss_after_configure;
+ 	bool configure_sent;
++	bool shown;
+ };
+ 
+ #define weston_desktop_surface_role_biggest_size \
+@@ -1506,8 +1507,23 @@
+ 		weston_surface_map(wsurface);
+ 	} else if (weston_surface_is_mapped(wsurface) &&
+ 		   !weston_surface_has_content(wsurface)) {
++		if (popup->shown) {
++			popup->shown = false;
++			weston_desktop_api_popup_unmapping(popup->base.desktop,
++							   popup->base.desktop_surface);
++		}
+ 		weston_surface_unmap(wsurface);
+ 	}
++
++	/* Not weston_surface_is_mapped (): a wl_surface reused for a new
++	 * popup is still mapped from the last one. */
++	if (!popup->shown && weston_surface_has_content(wsurface)) {
++		popup->shown = true;
++		weston_desktop_api_popup_mapped(popup->base.desktop,
++						popup->base.desktop_surface,
++						&popup->positioner.anchor_rect,
++						&popup->geometry);
++	}
+ }
+ 
+ static void
+@@ -1560,6 +1576,12 @@
+ 	struct weston_desktop_client *client =
+ 		weston_desktop_surface_get_client(popup->base.desktop_surface);
+ 
++	if (popup->shown) {
++		popup->shown = false;
++		weston_desktop_api_popup_unmapping(popup->base.desktop,
++						   popup->base.desktop_surface);
++	}
++
+ 	if (popup->constraint_parent != NULL) {
+ 		wl_list_remove(&popup->constraint_parent_destroy_listener.link);
+ 		popup->constraint_parent = NULL;

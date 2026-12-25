@@ -36,6 +36,8 @@ enum {
 	SIGNAL_SEAT_ADDED,
 	SIGNAL_INPUT_DEVICE_ADDED,
 	SIGNAL_NEW_TOPLEVEL,
+	SIGNAL_POPUP_SHOWN,
+	SIGNAL_POPUP_HIDING,
 	SIGNAL_SYSTEM_BELL,
 	SIGNAL_NEW_LAYER_SURFACE,
 	SIGNAL_SHUTDOWN,
@@ -1213,6 +1215,13 @@ polo_backend_server_class_init(PoloBackendServerClass *klass)
 	signals[SIGNAL_NEW_TOPLEVEL] = g_signal_new(
 		"new-toplevel", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
 		NULL, NULL, NULL, G_TYPE_NONE, 1, POLO_BACKEND_TYPE_TOPLEVEL);
+	signals[SIGNAL_POPUP_SHOWN] = g_signal_new(
+		"popup-shown", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
+		NULL, NULL, NULL, G_TYPE_NONE, 2, POLO_BACKEND_TYPE_VIEW,
+		G_TYPE_INT);
+	signals[SIGNAL_POPUP_HIDING] = g_signal_new(
+		"popup-hiding", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
+		NULL, NULL, NULL, G_TYPE_NONE, 1, POLO_BACKEND_TYPE_VIEW);
 	signals[SIGNAL_SYSTEM_BELL] = g_signal_new(
 		"system-bell", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
 		NULL, NULL, NULL, G_TYPE_NONE, 1, POLO_BACKEND_TYPE_TOPLEVEL);
@@ -1336,6 +1345,20 @@ polo_backend_server_emit_system_bell(PoloBackendServer *server,
 				     PoloBackendToplevel *toplevel)
 {
 	g_signal_emit(server, signals[SIGNAL_SYSTEM_BELL], 0, toplevel);
+}
+
+void
+polo_backend_server_emit_popup_shown(PoloBackendServer *server,
+				     PoloBackendView *view, int side)
+{
+	g_signal_emit(server, signals[SIGNAL_POPUP_SHOWN], 0, view, side);
+}
+
+void
+polo_backend_server_emit_popup_hiding(PoloBackendServer *server,
+				      PoloBackendView *view)
+{
+	g_signal_emit(server, signals[SIGNAL_POPUP_HIDING], 0, view);
 }
 
 void

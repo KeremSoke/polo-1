@@ -176,6 +176,16 @@ typedef enum {
 	POLO_BACKEND_N_LAYERS,
 } PoloBackendLayerKind;
 
+/* Which side of its anchor a popup opened on; NONE when it covers it, as
+ * a combo box's list does. */
+typedef enum {
+	POLO_BACKEND_POPUP_SIDE_NONE,
+	POLO_BACKEND_POPUP_SIDE_BELOW,
+	POLO_BACKEND_POPUP_SIDE_ABOVE,
+	POLO_BACKEND_POPUP_SIDE_RIGHT,
+	POLO_BACKEND_POPUP_SIDE_LEFT,
+} PoloBackendPopupSide;
+
 /* A compositor layer. Owned by the server; valid until it stops. */
 typedef struct _PoloBackendLayer PoloBackendLayer;
 
@@ -425,7 +435,11 @@ polo_backend_server_set_keyboard_repeat(PoloBackendServer *server, int rate,
  * Signals: "output-added" (PoloBackendOutput), "output-removed",
  * "outputs-changed", "seat-added" (PoloBackendSeat), "system-bell" (PoloBackendToplevel* or NULL),
  * "new-toplevel"
- * (PoloBackendToplevel), "new-layer-surface" (PoloBackendLayerSurface), "shutdown".
+ * (PoloBackendToplevel), "new-layer-surface" (PoloBackendLayerSurface), "shutdown",
+ * "popup-shown" (PoloBackendView of an xdg_popup with its first content, int
+ * PoloBackendPopupSide), "popup-hiding" (PoloBackendView of a shown xdg_popup
+ * whose client committed no buffer or destroyed it; its content is still
+ * there).
  */
 void
 polo_backend_server_set_global_filter(PoloBackendServer *server,
@@ -912,6 +926,11 @@ void
 polo_backend_view_set_effect_transform(PoloBackendView *view, double cx,
 				       double cy, double scale_x, double scale_y,
 				       double angle, double dx, double dy);
+
+/* Moves the view by dx, dy on top of where it is placed, also a popup or
+ * subsurface that follows its parent; cleared as the effect transform. */
+void
+polo_backend_view_set_offset(PoloBackendView *view, double dx, double dy);
 
 void
 polo_backend_view_clear_effect_transform(PoloBackendView *view);

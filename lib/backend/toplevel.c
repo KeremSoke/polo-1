@@ -415,6 +415,78 @@ popup_constraint_area(struct weston_desktop_surface *popup,
 		polo_backend_output_get_work_area(handle, area);
 }
 
+/* Which side of its anchor a popup opens on, a few pixels of overlap
+ * allowed: a GTK submenu overlaps its item. */
+#define POPUP_OVERLAP 8
+
+static PoloBackendPopupSide
+popup_side(const struct weston_geometry *anchor,
+	   const struct weston_geometry *popup)
+{
+	if (popup->y >= anchor->y + anchor->height - POPUP_OVERLAP)
+		return POLO_BACKEND_POPUP_SIDE_BELOW;
+	if (popup->y + popup->height <= anchor->y + POPUP_OVERLAP)
+		return POLO_BACKEND_POPUP_SIDE_ABOVE;
+	if (popup->x >= anchor->x + anchor->width - POPUP_OVERLAP)
+		return POLO_BACKEND_POPUP_SIDE_RIGHT;
+	if (popup->x + popup->width <= anchor->x + POPUP_OVERLAP)
+		return POLO_BACKEND_POPUP_SIDE_LEFT;
+	return POLO_BACKEND_POPUP_SIDE_NONE;
+}
+
+/* The popup's own views, not ghosts of an earlier popup on the same
+ * wl_surface; the signal handlers may add views to the surface. */
+static GPtrArray *
+popup_views(PoloBackendServer *server, struct weston_surface *surface)
+{
+	GPtrArray *views = g_ptr_array_new_with_free_func(g_object_unref);
+	struct weston_view *view;
+
+	wl_list_for_each(view, &surface->views, surface_link)
+	{
+		PoloBackendView *handle =
+			polo_backend_server_lookup_view(server, view);
+
+		if (handle && polo_backend_view_is_owned(handle))
+			continue;
+		if (handle)
+			g_object_ref(handle);
+		else
+			handle = polo_backend_view_new(server, view, NULL);
+		g_ptr_array_add(views, handle);
+	}
+	return views;
+}
+
+static void
+popup_mapped(struct weston_desktop_surface *popup,
+	     const struct weston_geometry *anchor,
+	     const struct weston_geometry *geometry, void *data)
+{
+	PoloBackendServer *server = data;
+	GPtrArray *views =
+		popup_views(server, weston_desktop_surface_get_surface(popup));
+	PoloBackendPopupSide side = popup_side(anchor, geometry);
+
+	for (guint i = 0; i < views->len; i++)
+		polo_backend_server_emit_popup_shown(
+			server, g_ptr_array_index(views, i), side);
+	g_ptr_array_unref(views);
+}
+
+static void
+popup_unmapping(struct weston_desktop_surface *popup, void *data)
+{
+	PoloBackendServer *server = data;
+	GPtrArray *views =
+		popup_views(server, weston_desktop_surface_get_surface(popup));
+
+	for (guint i = 0; i < views->len; i++)
+		polo_backend_server_emit_popup_hiding(
+			server, g_ptr_array_index(views, i));
+	g_ptr_array_unref(views);
+}
+
 static const struct weston_desktop_api desktop_api = {
 	.struct_size = sizeof(struct weston_desktop_api),
 	.ping_timeout = client_ping_timeout,
@@ -425,6 +497,8 @@ static const struct weston_desktop_api desktop_api = {
 	.show_window_menu = surface_show_window_menu,
 	.set_parent = surface_set_parent,
 	.get_popup_constraint_area = popup_constraint_area,
+	.popup_mapped = popup_mapped,
+	.popup_unmapping = popup_unmapping,
 	.move = surface_move,
 	.resize = surface_resize,
 	.fullscreen_requested = surface_fullscreen_requested,

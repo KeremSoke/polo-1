@@ -102,6 +102,15 @@ namespace Polo {
             PIXMAN
         }
 
+        [CCode (cname = "PoloBackendPopupSide", cprefix = "POLO_BACKEND_POPUP_SIDE_", has_type_id = false)]
+        public enum PopupSide {
+            NONE,
+            BELOW,
+            ABOVE,
+            RIGHT,
+            LEFT
+        }
+
         [CCode (cname = "PoloBackendLayerKind", cprefix = "POLO_BACKEND_LAYER_", has_type_id = false)]
         public enum LayerKind {
             BACKGROUND,
@@ -510,6 +519,9 @@ namespace Polo {
             public signal void system_bell (Toplevel? toplevel);
 
             public signal void new_toplevel (Toplevel toplevel);
+            /* side is a PopupSide. */
+            public signal void popup_shown (View view, int side);
+            public signal void popup_hiding (View view);
             public signal void new_layer_surface (LayerSurface surface);
             /* libweston requested shutdown, e.g. when the nested window closed. */
             public signal void shutdown ();
@@ -828,6 +840,9 @@ namespace Polo {
             [CCode (cname = "polo_backend_view_set_effect_transform")]
             public void set_effect_transform (double cx, double cy, double scale_x, double scale_y, double angle,
                                               double dx, double dy);
+
+            [CCode (cname = "polo_backend_view_set_offset")]
+            public void set_offset (double dx, double dy);
 
             [CCode (cname = "polo_backend_view_clear_effect_transform")]
             public void clear_effect_transform ();

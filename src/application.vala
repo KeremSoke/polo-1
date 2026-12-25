@@ -82,6 +82,9 @@ namespace Polo {
         private bool stats_on = false;
 
         private void tick_effects (int64 usec) {
+            if (desktop != null) {
+                desktop.popups.tick (usec);
+            }
             if (!stats_on) {
                 effects_engine.tick (usec);
                 return;
@@ -232,6 +235,7 @@ namespace Polo {
                                          system_keyboard);
             effects_engine.notify["animating"].connect (() => update_animating ());
             desktop.cube.notify["animating"].connect (() => update_animating ());
+            desktop.popups.notify["animating"].connect (() => update_animating ());
             server.frame.connect ((output, usec) => {
                 if (desktop != null) {
                     desktop.cube.frame ();
@@ -832,7 +836,8 @@ namespace Polo {
         private void update_animating () {
             bool effects = effects_engine != null && effects_engine.animating;
             bool cube = desktop != null && desktop.cube.animating;
-            server.set_animating (effects || cube);
+            bool popups = desktop != null && desktop.popups.animating;
+            server.set_animating (effects || cube || popups);
         }
 
         private void teardown () {

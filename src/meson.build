@@ -88,6 +88,7 @@ polo_sources = files(
   'effects/lamp-targets.vala',
   'effects/magic-lamp-effect.vala',
   'effects/window-animation-effect.vala',
+  'effects/popup-animations.vala',
   'effects/locate-pointer.vala',
   'effects/hot-corner-ripple.vala',
   'effects/backend-target.vala',
