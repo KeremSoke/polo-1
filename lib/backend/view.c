@@ -252,8 +252,19 @@ ghost_surface_committed(struct wl_listener *listener, void *data)
 	PoloBackendView *self =
 		wl_container_of(listener, self, ghost_commit_listener);
 
-	if (self->ghost_surface->buffer_ref.buffer == self->ghost_buffer)
+	if (self->ghost_surface->buffer_ref.buffer == self->ghost_buffer) {
+		struct weston_surface *surface = self->ghost_surface;
+
+		/* A new input region is kept for the surface's next content:
+		 * the ghost takes no clicks. */
+		if (pixman_region32_not_empty(&surface->pending.input)) {
+			pixman_region32_copy(&self->ghost_input,
+					     &surface->pending.input);
+			pixman_region32_clear(&surface->pending.input);
+		}
+		pixman_region32_clear(&surface->input);
 		return;
+	}
 	g_object_ref(self);
 	drop_owned_view(self);
 	release_ghost_surface(self);
